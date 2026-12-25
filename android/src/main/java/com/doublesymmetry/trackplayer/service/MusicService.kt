@@ -28,6 +28,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionCommands
 import androidx.media3.session.SessionResult
+import com.doublesymmetry.trackplayer.BuildConfig
 import com.doublesymmetry.kotlinaudio.models.*
 import com.doublesymmetry.kotlinaudio.players.QueuedAudioPlayer
 import com.doublesymmetry.trackplayer.HeadlessJsMediaService
@@ -97,11 +98,9 @@ class MusicService : HeadlessJsMediaService() {
 
     @ExperimentalCoroutinesApi
     override fun onCreate() {
-        Timber.plant(object : Timber.DebugTree() {
-            override fun createStackElementTag(element: StackTraceElement): String? {
-                return "RNTP-${element.className}:${element.methodName}"
-            }
-        })
+        if (BuildConfig.DEBUG && Timber.forest().none { it is RNTPDebugTree }) {
+            Timber.plant(RNTPDebugTree())
+        }
         fakePlayer = ExoPlayer.Builder(this).build()
         val openAppIntent = packageManager.getLaunchIntentForPackage(packageName)?.apply {
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -124,6 +123,12 @@ class MusicService : HeadlessJsMediaService() {
             )
             .build()
         super.onCreate()
+    }
+
+    private class RNTPDebugTree : Timber.DebugTree() {
+        override fun createStackElementTag(element: StackTraceElement): String? {
+            return "RNTP-${element.className}:${element.methodName}"
+        }
     }
 
     enum class AppKilledPlaybackBehavior(val string: String) {

@@ -740,7 +740,9 @@ public class NativeTrackPlayerImpl: NSObject, AudioSessionControllerDelegate {
     }
 
     func handleAudioPlayerFailed(error: Error?) {
-        emit(event: EventType.PlaybackError, body: ["error": error?.localizedDescription])
+        var body = getPlaybackStateErrorKeyValues()
+        body["error"] = error?.localizedDescription
+        emit(event: EventType.PlaybackError, body: body)
     }
 
     func handleAudioPlayerCurrentItemChange(

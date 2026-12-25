@@ -39,7 +39,7 @@ class Track
             artist = artist,
             title = title,
             albumTitle = album,
-            artwork = artwork.toString(),
+            artwork = artwork?.toString(),
             duration = duration,
             options = AudioItemOptions(headers, userAgent, resourceId),
             mediaId = mediaId

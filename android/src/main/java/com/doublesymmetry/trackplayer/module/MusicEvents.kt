@@ -1,23 +1,9 @@
 package com.doublesymmetry.trackplayer.module
 
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.Intent
-import com.facebook.react.bridge.Arguments
-import com.facebook.react.bridge.ReactContext
-import com.facebook.react.modules.core.DeviceEventManagerModule.RCTDeviceEventEmitter
-
 /**
  * @author Milen Pivchev @mpivchev
  */
-class MusicEvents(private val reactContext: ReactContext) : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        val event = intent.getStringExtra("event")
-        val data = intent.getBundleExtra("data")
-        val map = if (data != null) Arguments.fromBundle(data) else null
-        reactContext.emitDeviceEvent(event!!, map)
-    }
-
+class MusicEvents {
     companion object {
         // Media Control Events
         const val BUTTON_PLAY = "remote-play"
@@ -56,7 +42,5 @@ class MusicEvents(private val reactContext: ReactContext) : BroadcastReceiver() 
         const val PLAYER_ERROR = "player-error"
         const val CONNECTOR_CONNECTED = "android-controller-connected"
         const val CONNECTOR_DISCONNECTED = "android-controller-disconnected"
-
-        const val EVENT_INTENT = "com.doublesymmetry.trackplayer.event"
     }
 }

@@ -33,7 +33,7 @@ open class AudioItem(
         val mediaMetadata = MediaMetadata.Builder()
             .setTitle(title)
             .setArtist(artist)
-            .setArtworkUri(Uri.parse(artwork))
+            .setArtworkUri(artwork?.let { Uri.parse(it) })
             .setExtras(extras)
             .build()
         return MediaItem.Builder()

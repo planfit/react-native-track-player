@@ -2,9 +2,7 @@ package com.doublesymmetry.trackplayer.module
 
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.module.annotations.ReactModule
-import android.annotation.SuppressLint
 import android.content.*
-import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.net.Uri
@@ -16,7 +14,6 @@ import com.doublesymmetry.kotlinaudio.models.Capability
 import com.doublesymmetry.kotlinaudio.models.RepeatMode
 import com.doublesymmetry.trackplayer.model.State
 import com.doublesymmetry.trackplayer.model.Track
-import com.doublesymmetry.trackplayer.module.MusicEvents.Companion.EVENT_INTENT
 import com.doublesymmetry.trackplayer.service.MusicService
 import com.doublesymmetry.trackplayer.utils.AppForegroundTracker
 import com.doublesymmetry.trackplayer.utils.RejectionException
@@ -43,7 +40,8 @@ class MusicModule(reactContext: ReactApplicationContext) : NativeTrackPlayerSpec
     private lateinit var browser: MediaBrowser
     private var playerOptions: Bundle? = null
     private var isServiceBound = false
-    private var playerSetUpPromise: Promise? = null
+    // Every setupPlayer call that is still waiting for the service connection.
+    private val playerSetUpPromises = mutableListOf<Promise>()
     private val scope = MainScope()
     private lateinit var musicService: MusicService
     private val context = reactContext
@@ -78,11 +76,15 @@ class MusicModule(reactContext: ReactApplicationContext) : NativeTrackPlayerSpec
                 val binder: MusicService.MusicBinder = service as MusicService.MusicBinder
                 musicService = binder.service
                 musicService.setupPlayer(playerOptions)
-                playerSetUpPromise?.resolve(null)
             }
 
             isServiceBound = true
+            takePlayerSetUpPromises().forEach { it.resolve(null) }
         }
+    }
+
+    private fun takePlayerSetUpPromises(): List<Promise> = synchronized(playerSetUpPromises) {
+        playerSetUpPromises.toList().also { playerSetUpPromises.clear() }
     }
 
     /**
@@ -187,7 +189,6 @@ class MusicModule(reactContext: ReactApplicationContext) : NativeTrackPlayerSpec
         }
     }
 
-    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     override fun setupPlayer(data: ReadableMap?, promise: Promise) {
         if (isServiceBound) {
             promise.reject(
@@ -199,25 +200,20 @@ class MusicModule(reactContext: ReactApplicationContext) : NativeTrackPlayerSpec
 
         val bundledData = Arguments.toBundle(data)
 
-        playerSetUpPromise = promise
         playerOptions = bundledData
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.registerReceiver(
-                MusicEvents(context),
-                IntentFilter(EVENT_INTENT), Context.RECEIVER_NOT_EXPORTED
-            )
-        } else {
-            context.registerReceiver(
-                MusicEvents(context),
-                IntentFilter(EVENT_INTENT)
-            )
-        }
+        synchronized(playerSetUpPromises) { playerSetUpPromises.add(promise) }
 
         val musicModule = this
         try {
             Intent(context, MusicService::class.java).also { intent ->
-                context.bindService(intent, musicModule, Context.BIND_AUTO_CREATE)
+                if (!context.bindService(intent, musicModule, Context.BIND_AUTO_CREATE)) {
+                    // Release the connection, as required even when binding fails.
+                    context.unbindService(musicModule)
+                    takePlayerSetUpPromises().forEach {
+                        it.reject("player_setup_failed", "Could not bind to the player service.")
+                    }
+                    return
+                }
                 val sessionToken =
                     SessionToken(context, ComponentName(context, MusicService::class.java))
                 val browserFuture = MediaBrowser.Builder(context, sessionToken).buildAsync()
@@ -225,6 +221,7 @@ class MusicModule(reactContext: ReactApplicationContext) : NativeTrackPlayerSpec
             }
         } catch (exception: Exception) {
             Timber.w(exception, "Could not initialize service")
+            synchronized(playerSetUpPromises) { playerSetUpPromises.remove(promise) }
             throw exception
         }
     }

@@ -34,6 +34,12 @@ export default defineConfig([
     },
   },
   {
+    // The codegen spec imports its types from this path, and the generated
+    // lib/ keeps the same import.
+    files: ['src/NativeTrackPlayer.ts'],
+    rules: { '@react-native/no-deep-imports': 'off' },
+  },
+  {
     ignores: [
       'node_modules/',
       'lib/'

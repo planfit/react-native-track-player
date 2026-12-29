@@ -1,7 +1,23 @@
 {
   // This file is not used in compilation. It is here just for a nice editor experience.
-  "extends": "@tsconfig/docusaurus/tsconfig.json",
   "compilerOptions": {
-    "baseUrl": "."
-  }
+    "allowJs": true,
+    "esModuleInterop": true,
+    "jsx": "react",
+    "lib": ["ESNext", "DOM"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    // The Docusaurus 2 beta packages list their types in "types", not in "exports".
+    "resolvePackageJsonExports": false,
+    "skipLibCheck": true,
+    "strict": false,
+    "target": "ESNext",
+    "types": ["node", "@docusaurus/module-type-aliases", "@docusaurus/theme-classic"],
+    "paths": {
+      "@site/*": ["./*"]
+    }
+  },
+  // static/ holds HLS segments (*.ts), which are MPEG-TS media and not TypeScript.
+  "exclude": ["node_modules", "build", ".docusaurus", "static"]
 }
